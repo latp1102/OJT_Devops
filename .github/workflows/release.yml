@@ -5,30 +5,46 @@ on:
     tags:
       - 'release-*'
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Cai JDK 17 va cache Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'
+          cache: gradle
 
-      - name: Test
-        run: ./gradlew test
+      - name: Chay test truoc khi phat hanh
+        working-directory: app
+        run: |
+          chmod +x gradlew
+          ./gradlew test
+
+      - name: Lay ten owner chu thuong
+        run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
 
       - name: Login GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Build va push image
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./app
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/shoplite:${{ github.ref_name }}
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+          tags: |
+            ghcr.io/${{ env.OWNER_LC }}/shoplite:${{ github.ref_name }}
+            ghcr.io/${{ env.OWNER_LC }}/shoplite:latest
